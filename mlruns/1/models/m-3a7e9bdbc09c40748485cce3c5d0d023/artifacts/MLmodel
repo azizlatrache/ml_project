@@ -1,0 +1,28 @@
+artifact_path: /home/azizl/ml_project/mlruns/1/models/m-3a7e9bdbc09c40748485cce3c5d0d023/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.skops
+    predict_fn: predict
+    python_version: 3.12.3
+  sklearn:
+    code: null
+    pickled_model: model.skops
+    serialization_format: skops
+    sklearn_version: 1.9.1
+    skops_trusted_types:
+    - numpy.number
+    - preprocessing.FeatureEngineer
+    - sklearn.compose._column_transformer.make_column_selector
+    - xgboost.core.Booster
+    - xgboost.sklearn.XGBClassifier
+mlflow_version: 3.18.0
+model_id: m-3a7e9bdbc09c40748485cce3c5d0d023
+model_size_bytes: 1830407
+model_uuid: m-3a7e9bdbc09c40748485cce3c5d0d023
+prompts: null
+run_id: 2f81ba96f7764b0b915a4833345227e7
+utc_time_created: '2026-12-01 11:17:34.784449'

@@ -2,6 +2,8 @@
 
 import argparse
 
+import mlflow
+
 from model_pipeline import (MODEL_NAMES, evaluate_model, find_threshold,
                             load_model, prepare_data, save_model, train_model)
 
@@ -28,15 +30,18 @@ def main():
         print(f"Taux de transfert (train) : {y_train.mean():.3f}")
 
     elif args.step in ("train", "all"):
-        model = train_model(X_train, y_train, args.model, tune=args.tune)
-        threshold = find_threshold(model, X_train, y_train)
-        if args.step == "all":
-            evaluate_model(model, X_test, y_test, threshold)
-        save_model(model, threshold, args.model_path)
+        # MLflow : un seul run pour entraînement + évaluation + sauvegarde
+        with mlflow.start_run(run_name=f"{args.model}_tune{args.tune}"):
+            model = train_model(X_train, y_train, args.model, tune=args.tune)
+            threshold = find_threshold(model, X_train, y_train)
+            if args.step == "all":
+                evaluate_model(model, X_test, y_test, threshold)
+            save_model(model, threshold, args.model_path)
 
     elif args.step == "evaluate":
         model, threshold = load_model(args.model_path)
-        evaluate_model(model, X_test, y_test, threshold)
+        with mlflow.start_run(run_name="evaluate"):
+            evaluate_model(model, X_test, y_test, threshold)
 
 
 if __name__ == "__main__":

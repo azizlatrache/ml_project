@@ -4,6 +4,12 @@ Prédit si un patient diabétique sort de l'hôpital à domicile (0)
 ou est transféré vers un autre établissement (1).
 """
 
+import mlflow
+import mlflow.sklearn
+from sklearn.metrics import accuracy_score, precision_score, recall_score
+
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
+mlflow.set_experiment("diabetes_readmission")
 import joblib
 import numpy as np
 import pandas as pd
@@ -111,6 +117,12 @@ def train_model(X_train, y_train, model_name="xgboost", tune=False, n_iter=15):
     """
     pipe = build_pipeline(model_name, y_train)
 
+    # MLflow : paramètres généraux
+    if mlflow.active_run():
+        mlflow.log_param("model_name", model_name)
+        mlflow.log_param("tune", tune)
+        mlflow.log_param("n_train_rows", len(X_train))
+
     if tune and model_name == "xgboost":
         param_grid = {
             "clf__n_estimators": [200, 400, 600],
@@ -124,6 +136,12 @@ def train_model(X_train, y_train, model_name="xgboost", tune=False, n_iter=15):
         search.fit(X_train, y_train)
         print("Meilleurs paramètres :", search.best_params_)
         print("Meilleur AUC (CV) :", round(search.best_score_, 4))
+
+        # MLflow : meilleurs hyperparamètres + AUC de validation croisée
+        if mlflow.active_run():
+            mlflow.log_params({k.replace("clf__", ""): v
+                               for k, v in search.best_params_.items()})
+            mlflow.log_metric("cv_auc", float(search.best_score_))
         return search.best_estimator_
 
     pipe.fit(X_train, y_train)
@@ -152,6 +170,18 @@ def evaluate_model(model, X_test, y_test, threshold=0.5):
     print(f"AUC test : {metrics['auc']:.4f} | F1 test : {metrics['f1']:.4f}")
     print("Matrice de confusion :\n", metrics["confusion_matrix"])
     print(classification_report(y_test, pred))
+
+    # MLflow : métriques de test
+    if mlflow.active_run():
+        mlflow.log_metric("threshold", float(threshold))
+        mlflow.log_metric("auc", float(metrics["auc"]))
+        mlflow.log_metric("f1", float(metrics["f1"]))
+        mlflow.log_metric("accuracy", float(accuracy_score(y_test, pred)))
+        mlflow.log_metric("precision", float(precision_score(y_test, pred)))
+        mlflow.log_metric("recall", float(recall_score(y_test, pred)))
+        tn, fp, fn, tp = metrics["confusion_matrix"].ravel()
+        mlflow.log_metrics({"tn": int(tn), "fp": int(fp),
+                            "fn": int(fn), "tp": int(tp)})
     return metrics
 
 
@@ -166,6 +196,21 @@ def save_model(model, threshold=0.5, path="model.joblib"):
                      "pandas": pd.__version__}}
     joblib.dump(artefact, path)
     print(f"Modèle sauvegardé : {path}")
+
+    # MLflow : fichier sauvegardé + modèle (Pipeline sklearn complet)
+    if mlflow.active_run():
+        mlflow.log_artifact(path)
+        mlflow.sklearn.log_model(
+            model,
+            name="model",
+            skops_trusted_types=[
+                "numpy.number",
+                "preprocessing.FeatureEngineer",
+                "sklearn.compose._column_transformer.make_column_selector",
+                "xgboost.core.Booster",
+                "xgboost.sklearn.XGBClassifier",
+            ],
+        )
 
 
 def load_model(path="model.joblib"):
